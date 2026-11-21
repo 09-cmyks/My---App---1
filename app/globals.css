@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+/* 글꼴: 컴퓨터와 휴대폰에 이미 있는 한글 글꼴을 씁니다 (바깥에서 내려받지 않음). */
+@theme {
+  --font-sans: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic",
+    "Noto Sans KR", sans-serif;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  /* 한글이 낱말 가운데에서 끊기지 않게 하고, 아주 긴 글자는 화면 밖으로 넘치지 않게 합니다. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
