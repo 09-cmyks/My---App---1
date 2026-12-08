@@ -1,5 +1,12 @@
-// 예시 데이터입니다. 실제 사람이나 기관의 기록이 아닙니다.
+// 예시 데이터입니다.
 // 화면(app/page.tsx)이 이 목록을 읽어서 보여 줍니다.
+
+// 훈련 한 구간의 모양. 구간마다 "완료" 체크 칸이 하나씩 생깁니다.
+export type Segment = {
+  id: string; // 구간마다 다른 번호 (체크한 것을 기억할 때 씁니다)
+  label: string; // 구간 이름 (체크 칸 옆에 보입니다)
+  km: number; // 거리 (km). 완료하면 주간 마일리지에 더해집니다.
+};
 
 // 기록 한 건의 모양
 export type Activity = {
@@ -8,29 +15,36 @@ export type Activity = {
   date: string; // 날짜 (연-월-일)
   category: string; // 분류
   memo: string; // 메모
+  segments: Segment[]; // 구간 목록. 구간이 하나면 체크 칸도 하나입니다.
 };
 
-// 예시 기록 3건 (새 기록이 위에 오게 적었습니다)
+// 예시 기록 3건 (날짜 순서로 적었습니다)
 export const sampleActivities: Activity[] = [
   {
     id: "3",
-    title: "동아리 발표 준비 모임",
-    date: "2026-11-05",
-    category: "모임",
-    memo: "발표 순서를 정하고 자료를 나눠 맡았다.",
+    title: "명봉산 2회전(22k)\n+로드(8k)",
+    date: "2026-12-05",
+    category: "30k",
+    memo: "",
+    segments: [
+      { id: "3-trail", label: "명봉산 2회전", km: 22 },
+      { id: "3-road", label: "로드", km: 8 },
+    ],
   },
   {
     id: "2",
-    title: "저녁 달리기 3km",
-    date: "2026-11-03",
-    category: "운동",
-    memo: "강변을 한 바퀴 돌았다. 끝나고 스트레칭 10분.",
+    title: "업힐 인터벌 30회\n+ 근력운동(계단) 5세트",
+    date: "2026-12-10",
+    category: "업힐 인터벌",
+    memo: "",
+    segments: [{ id: "2", label: "업힐 인터벌", km: 10 }],
   },
   {
     id: "1",
-    title: "자격증 필기 공부 2시간",
-    date: "2026-11-02",
-    category: "공부",
-    memo: "3단원 문제를 풀었다. 틀린 다섯 문제는 내일 다시 본다.",
+    title: "긴 오르막 2회전(20k)",
+    date: "2026-12-12",
+    category: "20k~",
+    memo: "",
+    segments: [{ id: "1", label: "가산산성", km: 20 }],
   },
 ];
