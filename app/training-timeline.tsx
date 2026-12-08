@@ -57,7 +57,7 @@ const CUSTOM_KEY = "training-custom-schedules"; // 직접 추가한 일정 + 고
 const HIDDEN_KEY = "training-hidden-samples"; // 지운 예시 일정 번호 목록. 예: ["2"]
 const ACTUAL_GAIN_KEY = "training-actual-gain"; // 실제 오른 상승고도(m). 예: {"3-trail":850}
 const GAIN_GOAL_KEY = "training-gain-goal"; // 달마다 직접 정한 상승고도 목표(m). 예: {"2026-12":3000}
-export const RACE_KEY = "training-race"; // 목표 대회. 예: {"name":"○○ 트레일","date":"2027-03-01"}
+export const RACE_KEY = "training-race"; // 목표 대회 목록. 예: [{"id":"r-1","name":"○○ 트레일","date":"2027-03-01"}]
 
 // 백업 파일에 담을 저장소 이름 전부
 export const BACKUP_KEYS = [
@@ -222,6 +222,68 @@ function formatKm(km: number) {
 // 상승고도를 "1,200m"처럼 보여 줍니다.
 function formatM(m: number) {
   return `${Math.round(m).toLocaleString("ko-KR")}m`;
+}
+
+// 한 주(월~일)의 합계. 달의 앞뒤로 걸친 주는 이 달에 속한 날만 셉니다.
+type WeekTotal = {
+  label: string; // 예: 2주
+  from: string; // 예: 2026-12-07
+  to: string; // 예: 2026-12-13
+  km: number; // 그 주에 뛴 거리
+  gain: number; // 그 주에 오른 높이(m)
+};
+
+// 이번 주 칸 색 (Tailwind는 클래스 이름이 코드에 통째로 있어야 해서 미리 적어 둡니다)
+const WEEK_TONE = {
+  teal: "border-teal-400 bg-teal-50",
+  orange: "border-orange-400 bg-orange-50",
+};
+
+// 주별 합계 한 줄: 「1주 30k · 2주 30k …」. 이번 주 칸은 테두리 색이 진해요.
+function WeekTotalsRow({
+  weeks,
+  today,
+  valueOf,
+  format,
+  tone,
+}: {
+  weeks: WeekTotal[];
+  today: string;
+  valueOf: (week: WeekTotal) => number;
+  format: (value: number) => string;
+  tone: keyof typeof WEEK_TONE;
+}) {
+  return (
+    <div className="mt-4">
+      <p className="text-xs font-medium text-stone-500">주별 합계 (월~일)</p>
+      <ol className="mt-1.5 flex gap-1.5">
+        {weeks.map((week) => {
+          const value = valueOf(week);
+          const thisWeek = !!today && today >= week.from && today <= week.to;
+          const range = `${Number(week.from.slice(5, 7))}/${Number(week.from.slice(8))}~${Number(week.to.slice(8))}`;
+          return (
+            <li
+              key={week.from}
+              title={`${range} · ${format(value)}`}
+              className={`min-w-0 flex-1 rounded-lg border px-1 py-1.5 text-center ${
+                thisWeek ? WEEK_TONE[tone] : "border-stone-200 bg-stone-50"
+              }`}
+            >
+              <span className="block text-[11px] text-stone-500">
+                {week.label}
+                <span className="sr-only"> ({range})</span>
+              </span>
+              <span
+                className={`block truncate text-sm font-semibold tabular-nums ${value > 0 ? "text-stone-800" : "text-stone-300"}`}
+              >
+                {format(value)}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
 }
 
 // 「그래프로 보기 / 그래프 접기」 버튼
@@ -443,25 +505,30 @@ export function TrainingTimeline({ activities }: { activities: Activity[] }) {
     .reduce((sum, segment) => sum + gainOf(segment), 0);
   const diffGain = Math.round(doneGain - plannedGain);
 
-  // 주별 합계: 고른 달을 월요일~일요일로 나눠 주마다 뛴 거리를 셉니다.
+  // 주별 합계: 고른 달을 월요일~일요일로 나눠 주마다 뛴 거리와 오른 높이를 셉니다.
   // 달의 앞뒤로 걸친 주는 이 달에 속한 날만 셉니다.
-  const weekTotals = (() => {
+  const weekTotals: WeekTotal[] = (() => {
     const [y, mo] = month.split("-").map(Number);
     const first = Date.UTC(y, mo - 1, 1);
     const last = Date.UTC(y, mo, 0); // 이 달의 마지막 날
     const dayMs = 86_400_000;
     const mondayOffset = (new Date(first).getUTCDay() + 6) % 7; // 1일이 월요일에서 며칠 지났나
     const toDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-    const weeks: { label: string; from: string; to: string; km: number }[] = [];
+    const weeks: WeekTotal[] = [];
     for (let start = first - mondayOffset * dayMs; start <= last; start += 7 * dayMs) {
       const from = toDate(Math.max(start, first));
       const to = toDate(Math.min(start + 6 * dayMs, last));
-      const km = monthItems
+      const doneSegments = monthItems
         .filter((item) => item.date >= from && item.date <= to)
         .flatMap((item) => item.segments)
-        .filter((segment) => doneIds.includes(segment.id))
-        .reduce((sum, segment) => sum + kmOf(segment), 0);
-      weeks.push({ label: `${weeks.length + 1}주`, from, to, km });
+        .filter((segment) => doneIds.includes(segment.id));
+      weeks.push({
+        label: `${weeks.length + 1}주`,
+        from,
+        to,
+        km: doneSegments.reduce((sum, segment) => sum + kmOf(segment), 0),
+        gain: doneSegments.reduce((sum, segment) => sum + gainOf(segment), 0),
+      });
     }
     return weeks;
   })();
@@ -1073,36 +1140,13 @@ export function TrainingTimeline({ activities }: { activities: Activity[] }) {
         </p>
 
         {/* 주별 합계: 월~일 한 주마다 뛴 거리. 이번 주는 진하게 보여요. */}
-        <div className="mt-4">
-          <p className="text-xs font-medium text-stone-500">주별 합계 (월~일)</p>
-          <ol className="mt-1.5 flex gap-1.5">
-            {weekTotals.map((week) => {
-              const thisWeek = !!today && today >= week.from && today <= week.to;
-              const range = `${Number(week.from.slice(5, 7))}/${Number(week.from.slice(8))}~${Number(week.to.slice(8))}`;
-              return (
-                <li
-                  key={week.from}
-                  title={`${range} · ${formatKm(week.km)}`}
-                  className={`min-w-0 flex-1 rounded-lg border px-1 py-1.5 text-center ${
-                    thisWeek
-                      ? "border-teal-400 bg-teal-50"
-                      : "border-stone-200 bg-stone-50"
-                  }`}
-                >
-                  <span className="block text-[11px] text-stone-500">
-                    {week.label}
-                    <span className="sr-only"> ({range})</span>
-                  </span>
-                  <span
-                    className={`block text-sm font-semibold tabular-nums ${week.km > 0 ? "text-stone-800" : "text-stone-300"}`}
-                  >
-                    {formatKm(week.km)}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
+        <WeekTotalsRow
+          weeks={weekTotals}
+          today={today}
+          valueOf={(week) => week.km}
+          format={formatKm}
+          tone="teal"
+        />
 
         {/* 월별 뛴 거리 그래프: 버튼을 누르면 펼쳐집니다. */}
         <ChartToggle
@@ -1263,6 +1307,15 @@ export function TrainingTimeline({ activities }: { activities: Activity[] }) {
                   ? "이 달 계획한 상승고도를 모두 올랐어요."
                   : `남은 상승 ${formatM(-diffGain)}`}
           </p>
+
+          {/* 주별 합계: 월~일 한 주마다 오른 높이 */}
+          <WeekTotalsRow
+            weeks={weekTotals}
+            today={today}
+            valueOf={(week) => week.gain}
+            format={formatM}
+            tone="orange"
+          />
 
           {/* 월별 비교 그래프: 버튼을 누르면 펼쳐집니다. */}
           <ChartToggle
