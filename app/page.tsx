@@ -1,6 +1,7 @@
 import { sampleActivities } from "@/data/sample-activities";
 import { siteDescription, siteTitle } from "@/data/site";
 import { BackupPanel } from "./backup-panel";
+import { RaceDday } from "./race-dday";
 import { TrainingTimeline } from "./training-timeline";
 
 export default function Home() {
@@ -13,6 +14,7 @@ export default function Home() {
           <header className="text-white drop-shadow-md">
             <h1 className="text-3xl font-bold tracking-tight">{siteTitle}</h1>
             <p className="mt-2 text-white/90">{siteDescription}</p>
+            <RaceDday />
           </header>
 
           {/* 기록 부분은 반투명한 흰 판 위에 올립니다. */}

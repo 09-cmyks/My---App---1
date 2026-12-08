@@ -2,7 +2,9 @@
 
 // 훈련 일정을 적는 칸입니다.
 // - AddScheduleForm: "+ 일정 추가" 버튼. 누르면 빈 칸이 열립니다.
-// - ScheduleForm: 실제 입력 칸. 이미 있는 일정을 넘기면(initial) 그 내용으로 채워서 "수정"에 씁니다.
+// - ScheduleForm: 실제 입력 칸.
+//   initial을 넘기면 그 일정을 "수정"하고, template을 넘기면 그 내용을 베껴 "새 일정"을 만듭니다.
+//   새 일정은 "매주 반복"을 고르면 같은 요일로 여러 주치를 한 번에 만듭니다.
 
 import { useState } from "react";
 import type { Activity } from "@/data/sample-activities";
@@ -12,33 +14,50 @@ type SegmentDraft = { id?: string; label: string; km: string; gain: string };
 
 const emptySegment = (): SegmentDraft => ({ label: "", km: "", gain: "" });
 
+// "2026-12-10"에서 days일 뒤 날짜. 예: (…, 7) → "2026-12-17"
+export function addDays(date: string, days: number) {
+  const [y, m, d] = date.split("-").map(Number);
+  const moved = new Date(Date.UTC(y, m - 1, d + days));
+  return moved.toISOString().slice(0, 10);
+}
+
+const REPEAT_CHOICES = [1, 2, 3, 4, 6, 8]; // 매주 반복: 몇 주치를 만들지
+
 export function ScheduleForm({
   initial,
+  template,
   heading,
   onSave,
   onCancel,
   className = "",
 }: {
-  initial?: Activity;
+  initial?: Activity; // 고칠 일정
+  template?: Activity; // 베낄 일정 (복사)
   heading: string;
-  onSave: (activity: Activity) => void;
+  onSave: (activities: Activity[]) => void; // 수정이면 1건, 새 일정이면 반복한 만큼
   onCancel: () => void;
   className?: string;
 }) {
-  const [date, setDate] = useState(initial?.date ?? "");
-  const [category, setCategory] = useState(initial?.category ?? "");
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [memo, setMemo] = useState(initial?.memo ?? "");
+  const source = initial ?? template;
+  // 복사는 원래 날짜의 일주일 뒤로 미리 채워 둡니다.
+  const [date, setDate] = useState(
+    initial?.date ?? (template ? addDays(template.date, 7) : ""),
+  );
+  const [category, setCategory] = useState(source?.category ?? "");
+  const [title, setTitle] = useState(source?.title ?? "");
+  const [memo, setMemo] = useState(source?.memo ?? "");
   const [segments, setSegments] = useState<SegmentDraft[]>(() =>
-    initial
-      ? initial.segments.map((segment) => ({
-          id: segment.id,
+    source
+      ? source.segments.map((segment) => ({
+          // 수정일 때만 원래 구간 번호를 지킵니다. 복사는 새 번호를 받아요.
+          id: initial ? segment.id : undefined,
           label: segment.label,
           km: String(segment.km),
           gain: segment.gain === undefined ? "" : String(segment.gain),
         }))
       : [emptySegment()],
   );
+  const [repeatWeeks, setRepeatWeeks] = useState(1);
   const [error, setError] = useState("");
 
   function updateSegment(index: number, change: Partial<SegmentDraft>) {
@@ -71,12 +90,11 @@ export function ScheduleForm({
       return setError("상승고도(m)는 비워 두거나 0 이상의 숫자로 적어 주세요.");
     }
 
-    // 새 일정은 c-로 시작하는 번호를 새로 받고, 수정이면 원래 번호를 그대로 씁니다.
-    const id = initial?.id ?? `c-${Date.now()}`;
-    const stamp = Date.now().toString(36);
-    onSave({
+    // 일정 한 건을 만듭니다. 새 일정은 c-로 시작하는 번호를 새로 받고, 수정이면 원래 번호를 그대로 씁니다.
+    const stamp = Date.now();
+    const build = (id: string, onDate: string): Activity => ({
       id,
-      date,
+      date: onDate,
       category: category.trim(),
       title: title.trim(),
       memo: memo.trim(),
@@ -84,7 +102,7 @@ export function ScheduleForm({
         const gain = gainList[i];
         return {
           // 원래 있던 구간은 번호를 지켜야 완료·DNS 체크가 사라지지 않습니다.
-          id: segment.id ?? (initial ? `${id}-${stamp}-${i + 1}` : `${id}-${i + 1}`),
+          id: segment.id ?? (initial ? `${id}-${stamp.toString(36)}-${i + 1}` : `${id}-${i + 1}`),
           label:
             segment.label.trim() ||
             (segments.length > 1 ? `구간 ${i + 1}` : title.trim()),
@@ -93,6 +111,17 @@ export function ScheduleForm({
         };
       }),
     });
+
+    if (initial) {
+      onSave([build(initial.id, date)]);
+      return;
+    }
+    // 매주 반복: 같은 요일로 7일씩 띄워 여러 건을 만듭니다.
+    onSave(
+      Array.from({ length: repeatWeeks }, (_, week) =>
+        build(`c-${stamp}-${week + 1}`, addDays(date, week * 7)),
+      ),
+    );
   }
 
   const inputClass =
@@ -234,6 +263,31 @@ export function ScheduleForm({
         />
       </label>
 
+      {/* 매주 반복: 새 일정을 만들 때만 고를 수 있어요. */}
+      {!initial && (
+        <label className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-stone-700">반복</span>
+          <select
+            value={repeatWeeks}
+            onChange={(event) => setRepeatWeeks(Number(event.target.value))}
+            className="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-stone-800 focus:border-teal-500 focus:ring-2 focus:ring-teal-200 focus:outline-none"
+          >
+            {REPEAT_CHOICES.map((weeks) => (
+              <option key={weeks} value={weeks}>
+                {weeks === 1 ? "한 번만" : `매주 · ${weeks}주 동안`}
+              </option>
+            ))}
+          </select>
+          {repeatWeeks > 1 && date && (
+            <span className="text-xs text-stone-500">
+              {date.slice(5).replace("-", "/")} ~{" "}
+              {addDays(date, (repeatWeeks - 1) * 7).slice(5).replace("-", "/")} 같은
+              요일에 {repeatWeeks}건이 생겨요.
+            </span>
+          )}
+        </label>
+      )}
+
       {error && (
         <p role="alert" className="text-sm font-medium text-red-600">
           {error}
@@ -262,7 +316,7 @@ export function ScheduleForm({
 export function AddScheduleForm({
   onAdd,
 }: {
-  onAdd: (activity: Activity) => void;
+  onAdd: (activities: Activity[]) => void;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -285,8 +339,8 @@ export function AddScheduleForm({
     <ScheduleForm
       heading="새 일정 추가"
       className="mt-8"
-      onSave={(activity) => {
-        onAdd(activity);
+      onSave={(activities) => {
+        onAdd(activities);
         setOpen(false);
       }}
       onCancel={() => setOpen(false)}

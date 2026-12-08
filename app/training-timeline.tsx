@@ -37,13 +37,13 @@ function formatMonth(month: string) {
 }
 
 // 이 컴퓨터 시계로 본 오늘. 예: "2026-12-08"
-function localDate() {
+export function localDate() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
 // 1분마다 오늘 날짜를 다시 봅니다. 자정을 넘기면 "오늘" 표시가 따라 움직입니다.
-function subscribeClock(onChange: () => void) {
+export function subscribeClock(onChange: () => void) {
   const timer = window.setInterval(onChange, 60_000);
   return () => window.clearInterval(timer);
 }
@@ -57,6 +57,7 @@ const CUSTOM_KEY = "training-custom-schedules"; // 직접 추가한 일정 + 고
 const HIDDEN_KEY = "training-hidden-samples"; // 지운 예시 일정 번호 목록. 예: ["2"]
 const ACTUAL_GAIN_KEY = "training-actual-gain"; // 실제 오른 상승고도(m). 예: {"3-trail":850}
 const GAIN_GOAL_KEY = "training-gain-goal"; // 달마다 직접 정한 상승고도 목표(m). 예: {"2026-12":3000}
+export const RACE_KEY = "training-race"; // 목표 대회. 예: {"name":"○○ 트레일","date":"2027-03-01"}
 
 // 백업 파일에 담을 저장소 이름 전부
 export const BACKUP_KEYS = [
@@ -65,6 +66,7 @@ export const BACKUP_KEYS = [
   ACTUAL_KEY,
   ACTUAL_GAIN_KEY,
   GAIN_GOAL_KEY,
+  RACE_KEY,
   REASON_KEY,
   CUSTOM_KEY,
   HIDDEN_KEY,
@@ -81,7 +83,7 @@ const DNS_KIND_LABEL: Record<DnsKind, string> = {
 export const CHANGE_EVENT = "training-done-change";
 
 // 저장된 값이 바뀌면 화면을 다시 그리도록 알림을 받습니다.
-function subscribe(onChange: () => void) {
+export function subscribe(onChange: () => void) {
   window.addEventListener("storage", onChange); // 다른 탭에서 바꿨을 때
   window.addEventListener(CHANGE_EVENT, onChange); // 이 탭에서 바꿨을 때
   return () => {
@@ -91,7 +93,7 @@ function subscribe(onChange: () => void) {
 }
 
 // 저장소에서 글자를 그대로 읽습니다. 없거나 못 읽으면 기본값을 돌려줍니다.
-function readStorage(key: string, fallback: string) {
+export function readStorage(key: string, fallback: string) {
   try {
     return localStorage.getItem(key) ?? fallback;
   } catch {
@@ -100,9 +102,29 @@ function readStorage(key: string, fallback: string) {
 }
 
 // 저장소에 쓰고, 화면에 "바뀌었어요"라고 알립니다.
-function writeStorage(key: string, value: unknown) {
+export function writeStorage(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // 저장소를 쓸 수 없는 브라우저면 조용히 넘어갑니다.
+  }
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+// 이 탭에서만 쓰는 임시 저장소(sessionStorage) 읽기·쓰기. 창을 닫으면 사라집니다.
+const PICKED_MONTH_KEY = "training-picked-month"; // 보고 있던 달. 예: "2026-11"
+
+function readSession(key: string) {
+  try {
+    return sessionStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeSession(key: string, value: string) {
+  try {
+    sessionStorage.setItem(key, value);
   } catch {
     // 저장소를 쓸 수 없는 브라우저면 조용히 넘어갑니다.
   }
@@ -249,6 +271,7 @@ export function TrainingTimeline({ activities }: { activities: Activity[] }) {
   );
   const hiddenIds = toIdList(savedHidden);
   const sampleIds = activities.map((activity) => activity.id);
+  const hiddenSampleCount = hiddenIds.filter((id) => sampleIds.includes(id)).length;
 
   // 예시 일정 + 직접 추가한 일정을 날짜 순서로 합칩니다.
   // 고친 예시 일정은 저장소에 같은 번호로 들어 있어서, 원래 것 대신 그것을 씁니다.
@@ -267,7 +290,17 @@ export function TrainingTimeline({ activities }: { activities: Activity[] }) {
 
   // 보고 있는 달. 처음에는 이번 달을 보여 줍니다.
   // 서버에서는 오늘을 모르니 첫 일정의 달로 대신합니다.
-  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
+  // 고른 달은 이 탭의 임시 저장소(sessionStorage)에 둡니다.
+  // 새로고침해도 그 달에 머물고, 창을 닫았다가 새로 열면 이번 달로 돌아옵니다.
+  const savedPickedMonth = useSyncExternalStore(
+    subscribe,
+    () => readSession(PICKED_MONTH_KEY),
+    () => "",
+  );
+  const pickedMonth = /^\d{4}-\d{2}$/.test(savedPickedMonth)
+    ? savedPickedMonth
+    : null;
+  const setPickedMonth = (m: string) => writeSession(PICKED_MONTH_KEY, m);
   const month =
     pickedMonth ?? (todayMonth || items[0]?.date.slice(0, 7) || "2026-12");
   // 고른 달의 일정만 남깁니다.
@@ -283,17 +316,22 @@ export function TrainingTimeline({ activities }: { activities: Activity[] }) {
 
   // 지금 고치고 있는 일정 번호 (없으면 null)
   const [editingId, setEditingId] = useState<string | null>(null);
+  // 지금 복사하고 있는 일정 번호 (없으면 null)
+  const [copyingId, setCopyingId] = useState<string | null>(null);
   // 월별 그래프를 펼쳐 볼지 (처음에는 접어 둡니다)
   const [showKmChart, setShowKmChart] = useState(false);
   const [showGainChart, setShowGainChart] = useState(false);
 
-  function addSchedule(activity: Activity) {
-    writeStorage(CUSTOM_KEY, [...customActivities, activity]);
-    setPickedMonth(activity.date.slice(0, 7)); // 추가한 일정이 있는 달로 넘어갑니다.
+  // 새 일정(반복이면 여러 건)을 저장합니다.
+  function addSchedules(added: Activity[]) {
+    if (added.length === 0) return;
+    writeStorage(CUSTOM_KEY, [...customActivities, ...added]);
+    setCopyingId(null);
+    setPickedMonth(added[0].date.slice(0, 7)); // 추가한 일정이 있는 달로 넘어갑니다.
   }
 
   // 고친 일정을 저장합니다. 예시 일정도 같은 번호로 저장소에 넣어 원래 것을 대신합니다.
-  function updateSchedule(activity: Activity) {
+  function updateSchedule([activity]: Activity[]) {
     writeStorage(CUSTOM_KEY, [
       ...customActivities.filter((saved) => saved.id !== activity.id),
       activity,
@@ -404,6 +442,29 @@ export function TrainingTimeline({ activities }: { activities: Activity[] }) {
     .filter((segment) => doneIds.includes(segment.id))
     .reduce((sum, segment) => sum + gainOf(segment), 0);
   const diffGain = Math.round(doneGain - plannedGain);
+
+  // 주별 합계: 고른 달을 월요일~일요일로 나눠 주마다 뛴 거리를 셉니다.
+  // 달의 앞뒤로 걸친 주는 이 달에 속한 날만 셉니다.
+  const weekTotals = (() => {
+    const [y, mo] = month.split("-").map(Number);
+    const first = Date.UTC(y, mo - 1, 1);
+    const last = Date.UTC(y, mo, 0); // 이 달의 마지막 날
+    const dayMs = 86_400_000;
+    const mondayOffset = (new Date(first).getUTCDay() + 6) % 7; // 1일이 월요일에서 며칠 지났나
+    const toDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    const weeks: { label: string; from: string; to: string; km: number }[] = [];
+    for (let start = first - mondayOffset * dayMs; start <= last; start += 7 * dayMs) {
+      const from = toDate(Math.max(start, first));
+      const to = toDate(Math.min(start + 6 * dayMs, last));
+      const km = monthItems
+        .filter((item) => item.date >= from && item.date <= to)
+        .flatMap((item) => item.segments)
+        .filter((segment) => doneIds.includes(segment.id))
+        .reduce((sum, segment) => sum + kmOf(segment), 0);
+      weeks.push({ label: `${weeks.length + 1}주`, from, to, km });
+    }
+    return weeks;
+  })();
 
   // 월별 뛴 거리 그래프: 고른 달까지 최근 6달 동안 완료한 구간의 실제 거리
   // (첫 달의 "전달 대비"를 내려고 한 달 더 계산합니다.)
@@ -703,6 +764,13 @@ export function TrainingTimeline({ activities }: { activities: Activity[] }) {
                   <span className="ml-auto flex gap-1">
                     <button
                       type="button"
+                      onClick={() => setCopyingId(item.id)}
+                      className="rounded-md px-2 py-0.5 text-xs font-medium text-stone-500 hover:bg-stone-100 hover:text-teal-700"
+                    >
+                      복사
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setEditingId(item.id)}
                       className="rounded-md px-2 py-0.5 text-xs font-medium text-stone-500 hover:bg-stone-100 hover:text-teal-700"
                     >
@@ -938,6 +1006,17 @@ export function TrainingTimeline({ activities }: { activities: Activity[] }) {
                 )}
               </div>
               )}
+
+              {/* 복사: 이 일정을 베낀 새 일정 칸이 카드 아래에 열립니다. */}
+              {copyingId === item.id && (
+                <ScheduleForm
+                  template={item}
+                  heading="일정 복사"
+                  className="mt-2"
+                  onSave={addSchedules}
+                  onCancel={() => setCopyingId(null)}
+                />
+              )}
             </li>
             </Fragment>
           );
@@ -945,8 +1024,19 @@ export function TrainingTimeline({ activities }: { activities: Activity[] }) {
         {monthItems.length > 0 && todayIndex === monthItems.length && todayMarker}
       </ol>
 
+      {/* 지운 예시 일정이 있으면 되살리는 버튼 */}
+      {hiddenSampleCount > 0 && (
+        <button
+          type="button"
+          onClick={() => writeStorage(HIDDEN_KEY, [])}
+          className="mt-6 text-sm font-medium text-stone-500 underline-offset-2 hover:text-teal-700 hover:underline"
+        >
+          ↺ 지운 예시 일정 {hiddenSampleCount}건 되살리기
+        </button>
+      )}
+
       {/* 일정 추가: 월간 마일리지 바로 위 */}
-      <AddScheduleForm onAdd={addSchedule} />
+      <AddScheduleForm onAdd={addSchedules} />
 
       {/* 월간 마일리지: 완료한 구간의 실제 거리만큼 막대가 차오릅니다. */}
       <div className="mt-8 rounded-xl border border-teal-200 bg-white p-4">
@@ -981,6 +1071,38 @@ export function TrainingTimeline({ activities }: { activities: Activity[] }) {
               ? "이 달 계획한 거리를 모두 달렸어요."
               : `남은 거리 ${formatKm(-diffKm)}`}
         </p>
+
+        {/* 주별 합계: 월~일 한 주마다 뛴 거리. 이번 주는 진하게 보여요. */}
+        <div className="mt-4">
+          <p className="text-xs font-medium text-stone-500">주별 합계 (월~일)</p>
+          <ol className="mt-1.5 flex gap-1.5">
+            {weekTotals.map((week) => {
+              const thisWeek = !!today && today >= week.from && today <= week.to;
+              const range = `${Number(week.from.slice(5, 7))}/${Number(week.from.slice(8))}~${Number(week.to.slice(8))}`;
+              return (
+                <li
+                  key={week.from}
+                  title={`${range} · ${formatKm(week.km)}`}
+                  className={`min-w-0 flex-1 rounded-lg border px-1 py-1.5 text-center ${
+                    thisWeek
+                      ? "border-teal-400 bg-teal-50"
+                      : "border-stone-200 bg-stone-50"
+                  }`}
+                >
+                  <span className="block text-[11px] text-stone-500">
+                    {week.label}
+                    <span className="sr-only"> ({range})</span>
+                  </span>
+                  <span
+                    className={`block text-sm font-semibold tabular-nums ${week.km > 0 ? "text-stone-800" : "text-stone-300"}`}
+                  >
+                    {formatKm(week.km)}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
 
         {/* 월별 뛴 거리 그래프: 버튼을 누르면 펼쳐집니다. */}
         <ChartToggle
