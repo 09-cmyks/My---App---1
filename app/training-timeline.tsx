@@ -707,7 +707,7 @@ export function TrainingTimeline({ activities }: { activities: Activity[] }) {
         <div className="flex items-baseline justify-between text-sm">
           <span className="font-medium text-stone-700">실행한 훈련</span>
           <span className="text-right font-semibold text-teal-700">
-            {monthItems.length}개 중 {doneCount}개 완료
+            {monthItems.length}개 중 {doneCount}개 Done
             {dnsCount > 0 && (
               <span className="text-red-600"> · DNS {dnsCount}개</span>
             )}
@@ -892,8 +892,8 @@ export function TrainingTimeline({ activities }: { activities: Activity[] }) {
                             onChange={() => toggleDone(segment.id)}
                           />
                           {hasManySegments
-                            ? `${segment.label} ${formatKm(segment.km)}${segment.gain ? ` ↑${formatM(segment.gain)}` : ""} 완료`
-                            : `완료 · ${formatKm(segment.km)}${segment.gain ? ` · ↑${formatM(segment.gain)}` : ""}`}
+                            ? `${segment.label} ${formatKm(segment.km)}${segment.gain ? ` ↑${formatM(segment.gain)}` : ""} Done`
+                            : `Done · ${formatKm(segment.km)}${segment.gain ? ` · ↑${formatM(segment.gain)}` : ""}`}
                         </label>
                         <label
                           className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 text-sm font-bold transition select-none ${
