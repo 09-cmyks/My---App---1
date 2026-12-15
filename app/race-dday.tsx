@@ -131,22 +131,28 @@ export function RaceDday() {
     return (
       <li
         key={race.id}
-        className={`inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-black/30 px-4 py-2 backdrop-blur-sm ${isPast ? "opacity-60" : ""}`}
+        className={`inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-black/45 px-4 py-2 backdrop-blur-sm ${isPast ? "opacity-60" : ""}`}
       >
-        <span className="font-semibold">🏁 {race.name}</span>
+        <span className="font-bold text-white">🏁 {race.name}</span>
         <span
           className={`font-bold tracking-tight ${isPast ? "text-lg text-white/80" : "text-2xl text-amber-300"}`}
         >
           {dday}
         </span>
-        <span className="text-sm text-white/80">
+        <span className="text-sm font-medium text-white">
           {formatFullDate(race.date)}
-          {isPast && " · 지난 대회"}
+          {/* 지난 대회는 "지난 대회" 글자에만 가운데 줄을 긋습니다. */}
+          {isPast && (
+            <>
+              {" · "}
+              <span className="line-through">지난 대회</span>
+            </>
+          )}
         </span>
         <button
           type="button"
           onClick={() => setEditingId(race.id)}
-          className="rounded-md px-2 py-0.5 text-xs font-medium text-white/70 hover:bg-white/15 hover:text-white"
+          className="rounded-md px-2 py-0.5 text-xs font-semibold text-white/90 hover:bg-white/15 hover:text-white"
         >
           수정
         </button>
@@ -261,9 +267,7 @@ function RaceForm({
       onSubmit={save}
       className="mt-2 w-full space-y-3 rounded-xl bg-white/95 p-4 text-sm text-stone-800 shadow-lg"
     >
-      <p className="text-base font-semibold">
-        🏁 {initial ? "대회 수정" : "대회 추가"}
-      </p>
+      {initial && <p className="text-base font-semibold">🏁 대회 수정</p>}
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className="font-medium text-stone-700">대회 이름</span>
