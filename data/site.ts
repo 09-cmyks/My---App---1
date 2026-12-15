@@ -5,4 +5,4 @@
 export const siteTitle = "월간 훈련 기록장";
 
 export const siteDescription =
-  "훈련 스케줄을 계획하고 실행 여부를 돌아보는 앱입니다.";
+  "훈련 스케줄을 계획하고 기록하는 앱";

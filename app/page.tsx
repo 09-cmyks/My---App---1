@@ -12,8 +12,8 @@ export default function Home() {
       <div className="min-h-screen bg-linear-to-b from-black/40 via-black/5 to-black/30">
         <main className="mx-auto w-full max-w-xl px-4 py-10">
           <header className="text-white drop-shadow-md">
-            <h1 className="text-3xl font-bold tracking-tight text-black">{siteTitle}</h1>
-            <p className="mt-2 text-white/90">{siteDescription}</p>
+            <h1 className="-ml-0.5 text-5xl font-bold tracking-tight">{siteTitle}</h1>
+            <p className="mt-2 ml-1 font-extrabold text-black [-webkit-text-stroke:0.5px_black]">{siteDescription}</p>
             <RaceDday />
           </header>
 
