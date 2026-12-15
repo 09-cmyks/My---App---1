@@ -4,7 +4,7 @@
 // 날짜가 가까운 대회부터 보이고, 지난 대회는 흐리게 맨 뒤에 둡니다.
 // 대회 목록은 이 브라우저의 저장소(localStorage)에 남습니다.
 
-import { useState, useSyncExternalStore } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import {
   RACE_KEY,
   localDate,
@@ -174,10 +174,59 @@ export function RaceDday() {
           onClick={() => setEditingId("new")}
           className={`rounded-full border border-white/50 bg-black/20 px-4 py-1.5 text-sm font-medium text-white backdrop-blur-sm transition hover:bg-black/35 ${races.length > 0 ? "mt-2" : ""}`}
         >
-          {races.length > 0 ? "+ 대회 추가" : "🏁 목표 대회 정하기"}
+          {races.length > 0 ? (
+            "+ 대회 추가"
+          ) : (
+            <span className="inline-flex items-center gap-1.5 font-bold">
+              <GreenMountain />
+              {/* 글자가 타원 안에서 살짝 위로 떠 보여서 1픽셀 내립니다. */}
+              <span className="translate-y-px">대회 일정 추가</span>
+            </span>
+          )}
         </button>
       )}
     </div>
+  );
+}
+
+// 녹색 산 그림. 이모지는 컴퓨터마다 색이 달라서 직접 그렸습니다.
+// 빛이 왼쪽 위에서 비친다고 보고, 산마다 밝은 왼쪽 면과 그늘진 오른쪽 면을 나눠
+// 칠해서 입체(3D)처럼 보이게 합니다.
+function GreenMountain() {
+  // 그라데이션(색이 점점 바뀌는 칠) 이름이 다른 그림과 겹치지 않게 고유 번호를 붙입니다.
+  // 번호에 들어갈 수 있는 특수 문자는 빼서, 그림이 색을 못 찾는 일이 없게 합니다.
+  const id = `mt${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return (
+    <svg
+      viewBox="0 0 24 16"
+      className="h-5 w-7 drop-shadow-[0_1px_1px_rgba(0,0,0,0.5)]"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={`${id}-front-lit`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#86efac" />
+          <stop offset="1" stopColor="#16a34a" />
+        </linearGradient>
+        <linearGradient id={`${id}-front-shade`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#15803d" />
+          <stop offset="1" stopColor="#14532d" />
+        </linearGradient>
+        <linearGradient id={`${id}-back-lit`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#bbf7d0" />
+          <stop offset="1" stopColor="#4ade80" />
+        </linearGradient>
+        <linearGradient id={`${id}-back-shade`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#22c55e" />
+          <stop offset="1" stopColor="#166534" />
+        </linearGradient>
+      </defs>
+      {/* 뒤쪽 작은 산: 밝은 면, 그늘 면 */}
+      <path d="M10 16 L17 5 L15.5 16 Z" fill={`url(#${id}-back-lit)`} />
+      <path d="M15.5 16 L17 5 L24 16 Z" fill={`url(#${id}-back-shade)`} />
+      {/* 앞쪽 큰 산: 밝은 면, 그늘 면 */}
+      <path d="M0 16 L8 2 L6.5 16 Z" fill={`url(#${id}-front-lit)`} />
+      <path d="M6.5 16 L8 2 L16 16 Z" fill={`url(#${id}-front-shade)`} />
+    </svg>
   );
 }
 
