@@ -1,7 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#0f766e"/>
-  <rect x="8" y="6" width="16" height="20" rx="2.5" fill="#ffffff"/>
-  <rect x="11" y="11" width="10" height="2" rx="1" fill="#0f766e"/>
-  <rect x="11" y="15" width="10" height="2" rx="1" fill="#0f766e"/>
-  <rect x="11" y="19" width="6" height="2" rx="1" fill="#0f766e"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath>
+  <g clip-path="url(#r)"><rect width="512" height="512" fill="#0f766e"/>
+    <path d="M-20 440 L150 170 L250 320 L350 210 L532 440 V512 H-20Z" fill="#134e4a"/>
+    <path d="M150 170 L105 241 L132 262 L152 240 L174 260 L196 239Z" fill="#99f6e4"/>
+    <path d="M0 418 Q256 380 512 418 V512 H0Z" fill="#5eead4"/>
+    <g  fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="306" cy="146" r="30" fill="#fff" stroke="none"/>
+    <path d="M280 206 L250 284" stroke-width="50"/>
+    <path d="M284 204 L326 246 L370 222" stroke-width="25"/>
+    <path d="M272 200 L214 204 L186 248" stroke-width="25"/>
+    <path d="M254 288 L318 312 L304 382" stroke-width="32"/>
+    <path d="M246 288 L222 350 L152 356" stroke-width="32"/>
+    </g></g>
 </svg>
