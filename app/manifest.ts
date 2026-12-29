@@ -14,11 +14,7 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#f5f5f4",
     theme_color: "#0f766e",
     icons: [
-      {
-        src: "/icon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
-      },
+      // SVG 그림은 안드로이드 앱 설치가 실패하는 원인이 될 수 있어 PNG만 씁니다.
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
       {
