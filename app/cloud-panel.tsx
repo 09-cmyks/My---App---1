@@ -5,6 +5,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState } from "react";
+import { supabasePublishableKey, supabaseUrl } from "@/data/supabase";
 import {
   belongsToOther,
   clearDevice,
@@ -13,14 +14,9 @@ import {
 } from "./cloud-sync";
 import { BACKUP_KEYS, CHANGE_EVENT, subscribe } from "./training-timeline";
 
-// 연결 정보는 Vercel의 Environment Variables(환경 변수)에서 가져옵니다.
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
 let client: SupabaseClient | null = null;
 function getClient() {
-  if (!url || !publishableKey) return null;
-  client ??= createClient(url, publishableKey);
+  client ??= createClient(supabaseUrl, supabasePublishableKey);
   return client;
 }
 
@@ -60,7 +56,6 @@ export function CloudPanel() {
   // 로그인 상태가 바뀌면 따라갑니다. 새로 고침해도 로그인이 유지됩니다.
   useEffect(() => {
     const supabase = getClient();
-    if (!supabase) return;
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       const next = session?.user;
       setUser((old) =>
@@ -74,19 +69,10 @@ export function CloudPanel() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  if (!url || !publishableKey) {
-    return (
-      <p className="text-sm text-stone-600">
-        아직 Supabase에 연결되지 않아, 기록은 이 브라우저에만 저장됩니다.
-      </p>
-    );
-  }
-
   if (user) return <SyncStatus key={user.id} user={user} />;
 
   async function submit(kind: "login" | "signup") {
     const supabase = getClient();
-    if (!supabase) return;
     if (!email.trim() || !password) {
       setMessage("이메일과 비밀번호를 적어 주세요.");
       return;
@@ -179,13 +165,12 @@ function SyncStatus({ user }: { user: User }) {
 
   useEffect(() => {
     const supabase = getClient();
-    if (!supabase) return;
     let stopped = false;
     let timer: number | undefined;
     let queue: Promise<unknown> = Promise.resolve();
 
     async function run(choice?: Choice) {
-      if (!supabase || stopped) return false;
+      if (stopped) return false;
       if (belongsToOther(user.id)) {
         setStatus("other");
         return false;
@@ -244,7 +229,7 @@ function SyncStatus({ user }: { user: User }) {
     ) {
       return;
     }
-    await getClient()?.auth.signOut({ scope: "local" });
+    await getClient().auth.signOut({ scope: "local" });
   }
 
   function choose(choice: Choice) {
