@@ -1,6 +1,7 @@
 import { sampleActivities } from "@/data/sample-activities";
 import { siteDescription, siteTitle } from "@/data/site";
 import { BackupPanel } from "./backup-panel";
+import { CloudPanel } from "./cloud-panel";
 import { RaceDday } from "./race-dday";
 import { TrainingTimeline } from "./training-timeline";
 
@@ -26,8 +27,8 @@ export default function Home() {
             </section>
 
             <div className="mt-10 border-t border-stone-200 pt-5">
-              <p className="text-sm text-stone-600">
-                일정과 체크는 이 브라우저에만 저장됩니다. 다른 기기로 옮기거나
+              <CloudPanel />
+              <p className="mt-6 text-sm text-stone-600">
                 혹시 모를 때를 위해 백업 파일을 내려받아 두세요.
               </p>
               <BackupPanel />
